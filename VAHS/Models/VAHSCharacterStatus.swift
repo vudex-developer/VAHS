@@ -1,30 +1,63 @@
 import Foundation
-import HealthKit
 
 public struct VAHSCharacterStatus {
-    public enum Mood {
-        case normal
-        case stressed
-        case tired
-        case energetic
-        case relaxed
+    // MARK: - Types
+    public enum CharacterMood {
+        case normal      // Happy.png
+        case stressed    // Anxiety.png
+        case tired      // Tired.png
+        case energetic  // Active.png
+        case relaxed    // Relaxed.png
+        case sleepy     // Sleepy.png
     }
     
-    public let mood: Mood
+    // MARK: - Constants
+    private enum HealthMetrics {
+        static let targetActiveEnergy: Double = 500.0
+        static let targetHRV: Double = 50.0
+        static let targetSteps: Double = 10000.0
+        static let targetSleep: Double = 8.0  // 목표 수면 시간을 8시간으로 설정
+        
+        static let stressThreshold: Double = 70.0
+        static let lowEnergyThreshold: Double = 30.0
+        static let highEnergyThreshold: Double = 70.0
+        static let relaxedStressThreshold: Double = 30.0
+        static let sleepyThreshold: Double = 5.0  // 5시간 이하일 때 졸린 상태로 판단
+    }
+    
+    // MARK: - Properties
+    public let mood: CharacterMood
     public let energy: Double
     public let health: Double
     public let stamina: Double
     public let stress: Double
     public let sleep: Double
     
-    public static func calculateStatus(from healthData: HealthData) -> VAHSCharacterStatus {
-        // 건강 데이터를 기반으로 상태 계산
+    // MARK: - Initialization
+    public init(mood: CharacterMood, energy: Double, health: Double, stamina: Double, stress: Double, sleep: Double) {
+        self.mood = mood
+        self.energy = energy
+        self.health = health
+        self.stamina = stamina
+        self.stress = stress
+        self.sleep = sleep
+    }
+    
+    // MARK: - Public Methods
+    public static func calculateStatus(from healthData: HealthData) -> VAHSCharacterStatus? {
+        guard validateHealthData(healthData) else { return nil }
+        
         let energy = calculateEnergy(from: healthData)
         let health = calculateHealth(from: healthData)
         let stamina = calculateStamina(from: healthData)
         let stress = calculateStress(from: healthData)
-        let sleep = healthData.sleepMinutes ?? 0
+        let sleep = healthData.sleep ?? 0  // sleepMinutes 대신 sleep(시간)을 사용
         let mood = determineMood(energy: energy, stress: stress, sleep: sleep)
+        
+        print("\n===== 상태 계산 =====")
+        print("수면 시간: \(sleep)시간")
+        print("에너지: \(energy)")
+        print("스트레스: \(stress)")
         
         return VAHSCharacterStatus(
             mood: mood,
@@ -36,44 +69,102 @@ public struct VAHSCharacterStatus {
         )
     }
     
-    public init(mood: Mood, energy: Double, health: Double, stamina: Double, stress: Double, sleep: Double) {
-        self.mood = mood
-        self.energy = energy
-        self.health = health
-        self.stamina = stamina
-        self.stress = stress
-        self.sleep = sleep
+    // MARK: - Private Methods
+    private static func validateHealthData(_ data: HealthData) -> Bool {
+        let requiredData = [
+            data.activeEnergy != nil,
+            data.hrv != nil,
+            data.steps != nil
+        ]
+        
+        return requiredData.allSatisfy { $0 }
+    }
+    
+    private static func normalizeValue(_ value: Double, target: Double) -> Double {
+        return min(max((value / target) * 100, 0), 100)
     }
     
     private static func calculateEnergy(from data: HealthData) -> Double {
-        // 활동 에너지와 심박수를 기반으로 에너지 레벨 계산
         let activeEnergy = data.activeEnergy ?? 0
-        return min(max((activeEnergy / 500) * 100, 0), 100) // 500kcal를 기준으로 정규화
+        return normalizeValue(activeEnergy, target: HealthMetrics.targetActiveEnergy)
     }
     
     private static func calculateHealth(from data: HealthData) -> Double {
-        // 심박수와 HRV를 기반으로 건강 상태 계산
         let hrv = data.hrv ?? 0
-        return min(max((hrv / 100) * 100, 0), 100) // HRV 100ms를 기준으로 정규화
+        return normalizeValue(hrv, target: HealthMetrics.targetHRV)
     }
     
     private static func calculateStamina(from data: HealthData) -> Double {
-        // 걸음 수와 이동 거리를 기반으로 체력 계산
         let steps = Double(data.steps ?? 0)
-        return min(max((steps / 10000) * 100, 0), 100) // 10000걸음을 기준으로 정규화
+        return normalizeValue(steps, target: HealthMetrics.targetSteps)
     }
     
     private static func calculateStress(from data: HealthData) -> Double {
-        // 심박수와 HRV를 기반으로 스트레스 레벨 계산
         let hrv = data.hrv ?? 0
-        return min(max(100 - (hrv / 100) * 100, 0), 100) // HRV가 높을수록 스트레스가 낮음
+        let normalizedHRV = normalizeValue(hrv, target: HealthMetrics.targetHRV)
+        return max(0, min(100, 100 - normalizedHRV))
     }
     
-    private static func determineMood(energy: Double, stress: Double, sleep: Double) -> Mood {
-        if stress > 70 { return .stressed }
-        if energy < 30 { return .tired }
-        if energy > 70 { return .energetic }
-        if stress < 30 && sleep > 70 { return .relaxed }
+    private static func determineMood(energy: Double, stress: Double, sleep: Double) -> CharacterMood {
+        print("\n===== 상태 결정 로직 =====")
+        print("에너지: \(energy)")
+        print("스트레스: \(stress)")
+        print("수면: \(sleep)")
+        
+        // 수면 부족 상태 (6시간 이하)일 때
+        if sleep <= 6.0 {
+            // 에너지가 40% 이하면 피곤한 상태
+            if energy <= 40.0 {
+                print("수면 부족(\(sleep)시간)과 낮은 에너지(\(energy)%)로 피곤한 상태")
+                return .tired
+            } else {
+                print("수면은 부족(\(sleep)시간)하지만 에너지(\(energy)%)가 있어 졸린 상태")
+                return .sleepy
+            }
+        }
+        
+        // 나머지 상태 판단
+        if stress >= HealthMetrics.stressThreshold {
+            print("스트레스가 높아 불안 상태")
+            return .stressed
+        }
+        
+        if energy <= HealthMetrics.lowEnergyThreshold {
+            print("에너지가 낮아 피곤한 상태")
+            return .tired
+        }
+        
+        if energy >= HealthMetrics.highEnergyThreshold {
+            print("에너지가 높아 활동적인 상태")
+            return .energetic
+        }
+        
+        if stress <= HealthMetrics.relaxedStressThreshold {
+            print("스트레스가 낮아 편안한 상태")
+            return .relaxed
+        }
+        
+        print("기본 상태: 행복")
         return .normal
     }
-} 
+}
+
+// MARK: - CharacterMood Description
+extension VAHSCharacterStatus.CharacterMood: CustomStringConvertible {
+    public var description: String {
+        switch self {
+        case .normal:
+            return "행복"
+        case .stressed:
+            return "불안"
+        case .tired:
+            return "피곤함"
+        case .energetic:
+            return "활동적"
+        case .relaxed:
+            return "편안함"
+        case .sleepy:
+            return "졸림"
+        }
+    }
+}
