@@ -1,4 +1,5 @@
 import SwiftUI
+import HealthKit
 import Charts
 
 struct TrendsView: View {
@@ -7,135 +8,83 @@ struct TrendsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                // 심박수 차트
                 if let heartRateData = vaHealthManager.graphData["heartRate"] {
-                    VStack(alignment: .leading) {
-                        Text("심박수")
-                            .font(.headline)
-                        Text("\(heartRateData.count)개의 데이터 포인트")
-                            .font(.caption)
-                        
-                        Chart {
-                            ForEach(heartRateData, id: \.date) { point in
-                                LineMark(
-                                    x: .value("시간", point.date),
-                                    y: .value("BPM", point.value)
-                                )
-                                .foregroundStyle(.red)
-                            }
-                        }
-                        .frame(height: 200)
-                    }
-                    .padding()
-                    .background(Color(.systemBackground))
-                    .cornerRadius(10)
-                    .shadow(radius: 2)
+                    GraphCard(title: "Heart Rate", data: heartRateData, unit: "BPM", color: .red)
                 }
                 
-                // HRV 차트
                 if let hrvData = vaHealthManager.graphData["hrv"] {
-                    VStack(alignment: .leading) {
-                        Text("심박변이도")
-                            .font(.headline)
-                        Text("\(hrvData.count)개의 데이터 포인트")
-                            .font(.caption)
-                        
-                        Chart {
-                            ForEach(hrvData, id: \.date) { point in
-                                LineMark(
-                                    x: .value("시간", point.date),
-                                    y: .value("ms", point.value)
-                                )
-                                .foregroundStyle(.orange)
-                            }
-                        }
-                        .frame(height: 200)
-                    }
-                    .padding()
-                    .background(Color(.systemBackground))
-                    .cornerRadius(10)
-                    .shadow(radius: 2)
+                    GraphCard(title: "HRV", data: hrvData, unit: "ms", color: .orange)
                 }
                 
-                // 걸음수 차트
                 if let stepsData = vaHealthManager.graphData["steps"] {
-                    VStack(alignment: .leading) {
-                        Text("걸음수")
-                            .font(.headline)
-                        Text("\(stepsData.count)개의 데이터 포인트")
-                            .font(.caption)
-                        
-                        Chart {
-                            ForEach(stepsData, id: \.date) { point in
-                                LineMark(
-                                    x: .value("시간", point.date),
-                                    y: .value("걸음", point.value)
-                                )
-                                .foregroundStyle(.blue)
-                            }
-                        }
-                        .frame(height: 200)
-                    }
-                    .padding()
-                    .background(Color(.systemBackground))
-                    .cornerRadius(10)
-                    .shadow(radius: 2)
+                    GraphCard(title: "Steps", data: stepsData, unit: "steps", color: .green)
                 }
                 
-                // 활동 에너지 차트
                 if let energyData = vaHealthManager.graphData["energy"] {
-                    VStack(alignment: .leading) {
-                        Text("활동 에너지")
-                            .font(.headline)
-                        Text("\(energyData.count)개의 데이터 포인트")
-                            .font(.caption)
-                        
-                        Chart {
-                            ForEach(energyData, id: \.date) { point in
-                                LineMark(
-                                    x: .value("시간", point.date),
-                                    y: .value("kcal", point.value)
-                                )
-                                .foregroundStyle(.green)
-                            }
-                        }
-                        .frame(height: 200)
-                    }
-                    .padding()
-                    .background(Color(.systemBackground))
-                    .cornerRadius(10)
-                    .shadow(radius: 2)
+                    GraphCard(title: "Energy", data: energyData, unit: "kcal", color: .blue)
                 }
             }
             .padding()
         }
-        .task {
-            await vaHealthManager.loadHealthData()
+        .navigationTitle("Trends")
+    }
+}
+
+struct GraphCard: View {
+    let title: String
+    let data: [(date: Date, value: Double)]
+    let unit: String
+    let color: Color
+    
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(title)
+                .font(.headline)
+            
+            if #available(iOS 16.0, *) {
+                Chart(data.prefix(10), id: \.date) { item in
+                    LineMark(
+                        x: .value("Time", item.date),
+                        y: .value(unit, item.value)
+                    )
+                    .foregroundStyle(color)
+                }
+                .frame(height: 150)
+                .chartXAxis {
+                    AxisMarks(values: .stride(by: .hour)) { value in
+                        AxisGridLine()
+                        AxisValueLabel(format: .dateTime.hour())
+                    }
+                }
+            } else {
+                Text("Charts require iOS 16 or later")
+                    .foregroundColor(.secondary)
+            }
+            
+            // 최신 값 표시
+            if let latestValue = data.last?.value {
+                Text("Latest: \(String(format: "%.1f", latestValue)) \(unit)")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
         }
+        .padding()
+        .background(Color.gray.opacity(0.1))
+        .cornerRadius(10)
     }
 }
 
-extension HealthData {
-    var stepsDouble: Double? {
-        if let steps = steps {
-            return Double(steps)
+// 데이터 행을 위한 보조 뷰
+struct DataRow: View {
+    let date: Date
+    let value: String
+    let unit: String
+    
+    var body: some View {
+        HStack {
+            Text(date.formatted(date: .abbreviated, time: .shortened))
+            Spacer()
+            Text("\(value) \(unit)")
         }
-        return nil
-    }
-}
-
-// Preview
-#Preview {
-    NavigationView {
-        TrendsView(vaHealthManager: VAHealthKitManager())
-    }
-}
-
-// Helper extension for date formatting
-private extension Date {
-    func formattedTime() -> String {
-        let formatter = DateFormatter()
-        formatter.timeStyle = .short
-        return formatter.string(from: self)
     }
 }

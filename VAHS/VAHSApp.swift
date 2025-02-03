@@ -9,9 +9,11 @@ import SwiftUI
 
 @main
 struct VAHSApp: App {
+    @StateObject private var vaHealthManager = VAHealthKitManager()
+    
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView(vaHealthManager: vaHealthManager)
         }
     }
 }

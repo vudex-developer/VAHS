@@ -16,7 +16,7 @@ class VAHealthKitManager: ObservableObject {
         health: 100.0,
         stamina: 50.0,
         stress: 50.0,
-        sleep: 50.0
+        sleep: 0.0  // 초기값을 0으로 변경
     )
     @Published var sleepHistory: [Date: Double] = [:]  // 날짜별 수면 시간 기록
     
@@ -388,6 +388,38 @@ class VAHealthKitManager: ObservableObject {
                     "energy": energyData
                 ]
             }
+            
+            // 휴식 심박수 데이터
+            let restingHeartRateData = try await fetchHealthDataForGraph(
+                type: HKQuantityType.quantityType(forIdentifier: .restingHeartRate)!,
+                unit: HKUnit.count().unitDivided(by: .minute()),
+                startDate: startDate,
+                endDate: now,
+                interval: DateComponents(hour: 1),
+                options: .discreteAverage
+            )
+            
+            // 산소 포화도 데이터
+            let oxygenData = try await fetchHealthDataForGraph(
+                type: HKQuantityType.quantityType(forIdentifier: .oxygenSaturation)!,
+                unit: .percent(),
+                startDate: startDate,
+                endDate: now,
+                interval: DateComponents(hour: 1),
+                options: .discreteAverage
+            )
+            
+            // graphData 업데이트 부분에 추가
+            await MainActor.run {
+                self.graphData = [
+                    "heartRate": heartRateData,
+                    "hrv": hrvData,
+                    "steps": stepsData.map { ($0.0, Double($0.1)) },
+                    "energy": energyData,
+                    "restingHeartRate": restingHeartRateData,  // 추가
+                    "oxygen": oxygenData                       // 추가
+                ]
+            }
         } catch {
             print("데이터 조회 오류: \(error.localizedDescription)")
             throw error
@@ -505,16 +537,6 @@ class VAHealthKitManager: ObservableObject {
             } else {
                 var healthData = HealthData(date: date)
                 healthData.steps = Int(value)
-                newHealthData.append(healthData)
-            }
-        }
-        
-        for (date, value) in distanceData {
-            if let index = newHealthData.firstIndex(where: { calendar.isDate($0.date, equalTo: date, toGranularity: .minute) }) {
-                newHealthData[index].distance = value
-            } else {
-                var healthData = HealthData(date: date)
-                healthData.distance = value
                 newHealthData.append(healthData)
             }
         }
@@ -1372,14 +1394,17 @@ class VAHealthKitManager: ObservableObject {
         print("\n===== 수면 시간 수동 업데이트 시작 =====")
         print("입력된 수면 시간: \(hours)시간")
         
+        // 유효성 검사 추가
+        let validHours = min(max(hours, 0), 24)  // 0~24시간 범위로 제한
+        
         let today = Calendar.current.startOfDay(for: Date())
         
         // 수면 기록만 업데이트
-        sleepHistory[today] = hours
+        sleepHistory[today] = validHours
         
         // 현재 데이터 업데이트 (상태 변경 없이)
         if var currentData = overviewData {
-            currentData.sleep = hours
+            currentData.sleep = validHours
             currentData.sleepDate = today
             overviewData = currentData
         } else {
@@ -1389,9 +1414,17 @@ class VAHealthKitManager: ObservableObject {
                 hrv: nil,
                 steps: nil,
                 activeEnergy: nil,
-                sleep: hours
+                sleep: validHours
             )
         }
+        
+        // 캐릭터 상태 업데이트
+        let newStatus = determineCharacterState(
+            energyScore: characterStatus.energy,
+            stressScore: characterStatus.stress,
+            sleepHours: validHours
+        )
+        updateCharacterStatus(newStatus)
         
         print("===== 수면 시간 업데이트 완료 =====\n")
     }

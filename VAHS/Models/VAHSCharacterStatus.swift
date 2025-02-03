@@ -2,13 +2,15 @@ import Foundation
 
 public struct VAHSCharacterStatus {
     // MARK: - Types
-    public enum CharacterMood {
-        case normal      // Happy.png
-        case stressed    // Anxiety.png
-        case tired      // Tired.png
-        case energetic  // Active.png
-        case relaxed    // Relaxed.png
-        case sleepy     // Sleepy.png
+    public enum CharacterMood: String {
+        case normal = "Happy"      // 이미지 이름과 매칭
+        case stressed = "Anxiety"
+        case tired = "Tired"
+        case energetic = "Active"
+        case relaxed = "Relaxed"
+        case sleepy = "Sleepy"
+        
+        var imageName: String { rawValue + ".png" }
     }
     
     // MARK: - Constants
@@ -45,19 +47,25 @@ public struct VAHSCharacterStatus {
     
     // MARK: - Public Methods
     public static func calculateStatus(from healthData: HealthData) -> VAHSCharacterStatus? {
-        guard validateHealthData(healthData) else { return nil }
+        guard validateHealthData(healthData) else {
+            print("❌ 건강 데이터 유효성 검사 실패")
+            return nil
+        }
         
         let energy = calculateEnergy(from: healthData)
         let health = calculateHealth(from: healthData)
         let stamina = calculateStamina(from: healthData)
         let stress = calculateStress(from: healthData)
-        let sleep = healthData.sleep ?? 0  // sleepMinutes 대신 sleep(시간)을 사용
+        let sleep = healthData.sleep ?? 0
         let mood = determineMood(energy: energy, stress: stress, sleep: sleep)
         
-        print("\n===== 상태 계산 =====")
-        print("수면 시간: \(sleep)시간")
-        print("에너지: \(energy)")
-        print("스트레스: \(stress)")
+        print("\n===== 상태 계산 결과 =====")
+        print("수면: \(sleep)시간")
+        print("에너지: \(energy)%")
+        print("건강: \(health)%")
+        print("체력: \(stamina)%")
+        print("스트레스: \(stress)%")
+        print("상태: \(mood.description)")
         
         return VAHSCharacterStatus(
             mood: mood,
