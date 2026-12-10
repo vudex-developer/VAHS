@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ko" class="bg-[#0a0a0b]">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VUDEX AI Orchestrator · VU:DECK</title>
+  <link rel="icon" href="data:,">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="min-h-screen text-zinc-200 antialiased">
+  <div class="grid-bg"></div>
+  <header class="sticky top-0 z-20 border-b border-zinc-800/80 bg-[#0a0a0b]/90 backdrop-blur">
+    <div class="mx-auto flex max-w-[1500px] flex-wrap items-center gap-4 px-6 py-4">
+      <div class="flex items-center gap-3">
+        <div class="h-9 w-9 border border-amber-500/70 bg-amber-500/10 grid place-items-center font-mono text-amber-400 text-sm">VX</div>
+        <div>
+          <div class="font-mono text-[11px] tracking-[0.3em] text-zinc-500">VUDEX AI ORCHESTRATOR v0.1</div>
+          <div class="text-lg font-semibold tracking-tight text-zinc-100">VU:DECK 런치 컨트롤</div>
+        </div>
+      </div>
+      <div class="ml-4 flex items-center gap-3 border-l border-zinc-800 pl-4">
+        <div>
+          <div class="label">Launch D-Day</div>
+          <div id="dday" class="font-mono text-2xl font-bold text-amber-400">—</div>
+        </div>
+        <div id="launch-date" class="font-mono text-xs text-zinc-500"></div>
+      </div>
+      <div class="ml-4 flex items-center gap-2 border-l border-zinc-800 pl-4">
+        <span id="notion-dot" class="dot"></span>
+        <div>
+          <div class="label">Notion</div>
+          <div id="notion-status" class="text-xs text-zinc-400">—</div>
+        </div>
+      </div>
+      <div class="ml-auto flex flex-wrap gap-2">
+        <button class="btn" data-action="sync">Notion 동기화</button>
+        <button class="btn" data-action="mission">Daily Mission 생성</button>
+        <button class="btn btn-primary" data-action="run-today">오늘 미션 실행</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="relative mx-auto grid max-w-[1500px] grid-cols-12 gap-4 px-6 py-6">
+    <section class="panel col-span-12">
+      <div class="panel-head"><h2>Agent Status</h2><span class="hint">미연결 에이전트는 실행하지 않습니다</span></div>
+      <div id="agents" class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4"></div>
+    </section>
+
+    <section class="panel col-span-12 xl:col-span-4">
+      <div class="panel-head"><h2>Daily Mission</h2><span id="mission-date" class="hint"></span></div>
+      <div class="p-4">
+        <div id="mission-counts" class="grid grid-cols-3 gap-2"></div>
+        <pre id="mission-analysis" class="mt-4 whitespace-pre-wrap font-sans text-sm leading-6 text-zinc-300"></pre>
+      </div>
+    </section>
+
+    <section class="panel col-span-12 xl:col-span-8">
+      <div class="panel-head"><h2>Today's Tasks</h2><span class="hint">오늘 마감 + 미완료 이월 · P0 → P2</span></div>
+      <div id="tasks" class="divide-y divide-zinc-800/80"></div>
+    </section>
+
+    <section class="panel col-span-12 xl:col-span-7">
+      <div class="panel-head"><h2>Task Execution Queue</h2><span class="hint">실행 성공 ≠ 업무 완료</span></div>
+      <div id="runs" class="divide-y divide-zinc-800/80"></div>
+    </section>
+
+    <section class="panel col-span-12 xl:col-span-5">
+      <div class="panel-head"><h2>Approval Queue</h2><span class="hint">배포·병합·이메일·광고·유료 생성은 Founder 승인</span></div>
+      <div id="approvals" class="divide-y divide-zinc-800/80"></div>
+    </section>
+
+    <section class="panel col-span-12 xl:col-span-5">
+      <div class="panel-head"><h2>Generated Assets</h2></div>
+      <div id="assets" class="divide-y divide-zinc-800/80"></div>
+    </section>
+
+    <section class="panel col-span-12 xl:col-span-7">
+      <div class="panel-head"><h2>Execution Logs</h2></div>
+      <div id="logs" class="max-h-[360px] overflow-auto p-3 font-mono text-[12px] leading-5"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
